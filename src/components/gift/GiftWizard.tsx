@@ -255,6 +255,25 @@ export function GiftWizard() {
             />
             {errors.message && <span className="input-error-msg">{errors.message.message}</span>}
           </div>
+
+          {/* Public visibility opt-in — explicit and off by default (issue #702) */}
+          <div className={styles.publicToggle}>
+            <label className={styles.publicToggleLabel}>
+              <input
+                type="checkbox"
+                className={styles.publicToggleCheckbox}
+                {...register("isPublic")}
+              />
+              <span>
+                <strong>Share publicly</strong>
+                <span className={styles.publicToggleHint}>
+                  Feature this gift on the public explore page. Amount and recipient identity are
+                  always hidden.
+                </span>
+              </span>
+            </label>
+          </div>
+
           <div className={styles.nav}>
             <Button variant="secondary" onClick={back}>
               Back

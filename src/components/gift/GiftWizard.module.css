@@ -44,3 +44,31 @@
   padding: var(--space-3) var(--space-4);
   margin: 0;
 }
+
+/* ─── Public visibility toggle (issue #702) ──────────────────────────────── */
+.publicToggle {
+  margin-top: var(--space-2);
+}
+
+.publicToggleLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.publicToggleCheckbox {
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--color-brand-primary, #6c3bff);
+}
+
+.publicToggleHint {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted, #9898b0);
+  margin-top: var(--space-1);
+  line-height: 1.5;
+}

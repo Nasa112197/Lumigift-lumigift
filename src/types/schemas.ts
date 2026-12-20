@@ -32,6 +32,8 @@ export const createGiftSchema = z.object({
   paymentProvider: z.enum(["paystack", "stripe"]),
   recipientIsRegistered: z.boolean().default(false),
   recipientEmail: z.string().email("Enter a valid email address").optional(),
+  /** Explicit opt-in to show this gift on the public explore page. Default false. */
+  isPublic: z.boolean().default(false),
 });
 
 export const verifyOtpSchema = z.object({
