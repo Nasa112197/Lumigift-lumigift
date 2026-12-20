@@ -1,41 +1,42 @@
 "use client";
 
-import { GIFT_THEMES, type GiftTheme } from "@/lib/giftThemes";
+import { GIFT_THEMES, giftThemeStyle, type GiftThemeId } from "@/lib/giftThemes";
+import type { CreateGiftInput } from "@/lib/types";
+import { GiftPreviewCard } from "./GiftPreviewCard";
 import styles from "./ThemePicker.module.css";
 
 interface ThemePickerProps {
-  selectedId: string;
-  onChange: (theme: GiftTheme) => void;
+  value?: GiftThemeId;
+  onChange: (id: GiftThemeId) => void;
 }
 
-/**
- * Renders a grid of theme swatches for the gift send flow (Issue #700).
- * Selecting a swatch immediately calls `onChange` so the preview updates in real time.
- */
-export function ThemePicker({ selectedId, onChange }: ThemePickerProps) {
+/** Preset background picker for the gift card (issue #348). */
+export function ThemePicker({ value, onChange }: ThemePickerProps) {
   return (
-    <div className={styles.container}>
-      <p className={styles.label}>Choose a card theme</p>
-      <div className={styles.grid} role="radiogroup" aria-label="Gift card theme">
+    <fieldset className={styles.picker}>
+      <legend className="input-label">Card Theme</legend>
+      <div className={styles.grid} role="radiogroup" aria-label="Card theme">
         {GIFT_THEMES.map((theme) => {
-          const isSelected = theme.id === selectedId;
+          const selected = value === theme.id;
+          const preview: Partial<CreateGiftInput> = { themeId: theme.id };
           return (
             <button
               key={theme.id}
               type="button"
               role="radio"
-              aria-checked={isSelected}
-              aria-label={theme.name}
-              className={`${styles.swatch} ${isSelected ? styles.selected : ""}`}
-              style={{ background: theme.background }}
-              onClick={() => onChange(theme)}
+              aria-checked={selected}
+              className={`${styles.swatch} gift-theme${selected ? ` ${styles.selected}` : ""}`}
+              style={giftThemeStyle(theme.id)}
+              onClick={() => onChange(theme.id)}
             >
-              <span className={styles.swatchEmoji}>{theme.emoji}</span>
-              <span className={styles.swatchName}>{theme.name}</span>
+              <span className={styles.preview} aria-hidden="true">
+                <GiftPreviewCard gift={preview} onEdit={() => {}} />
+              </span>
+              <span className={styles.label}>{theme.label}</span>
             </button>
           );
         })}
       </div>
-    </div>
+    </fieldset>
   );
 }
