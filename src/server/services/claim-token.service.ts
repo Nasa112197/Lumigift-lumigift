@@ -1,71 +1,43 @@
 /**
- * Claim token service (Issue #701).
+ * Signed claim tokens for SMS deep links (Issue #366).
  *
- * Issues short-lived signed JWTs that encode a gift ID.  These tokens are
- * embedded in deep-link URLs sent via SMS and email:
- *   https://lumigift.com/claim?token=<JWT>
- *
- * The token payload is minimal — only the gift ID and standard JWT claims —
- * so no PII travels in the URL.
- *
- * Token lifetime: 30 days (matching the existing invitation expiry).
- * Signing: HS256 using NEXTAUTH_SECRET (same secret used by NextAuth).
+ * Format: `base64url(giftId.expiresAtMs).base64url(hmacSha256)` — stateless, so
+ * the SMS link `/claim?token=…` can be verified without a database lookup.
  */
 
-import { SignJWT, jwtVerify, errors as joseErrors } from "jose";
+import crypto from "crypto";
 import { serverConfig } from "@/server/config";
 
-const CLAIM_TOKEN_EXPIRY = "30d";
-const CLAIM_TOKEN_AUDIENCE = "lumigift:claim";
-const CLAIM_TOKEN_ISSUER = "lumigift";
+/** Default claim link lifetime — 30 days. */
+export const CLAIM_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Result of a token validation attempt. */
-export type ClaimTokenValidation =
-  { valid: true; giftId: string } | { valid: false; reason: "expired" | "invalid" };
+export type ClaimTokenResult =
+  { valid: true; giftId: string } | { valid: false; reason: "invalid" | "expired" };
 
-function getSecretKey(): Uint8Array {
-  const secret = serverConfig.auth.secret ?? process.env.NEXTAUTH_SECRET ?? "";
-  return new TextEncoder().encode(secret);
+function sign(payload: string): string {
+  return crypto.createHmac("sha256", serverConfig.auth.secret).update(payload).digest("base64url");
 }
 
-/**
- * Issues a signed JWT that encodes a gift ID for use in a deep-link URL.
- *
- * @param giftId - UUID of the gift the recipient should claim.
- * @returns Signed JWT string.
- */
-export async function issueClaimToken(giftId: string): Promise<string> {
-  return new SignJWT({ giftId })
-    .setProtectedHeader({ alg: "HS256" })
-    .setAudience(CLAIM_TOKEN_AUDIENCE)
-    .setIssuer(CLAIM_TOKEN_ISSUER)
-    .setIssuedAt()
-    .setExpirationTime(CLAIM_TOKEN_EXPIRY)
-    .sign(getSecretKey());
+/** Create a claim token for `giftId`, used to build the SMS claim link. */
+export function createClaimToken(giftId: string, now = Date.now()): string {
+  const payload = Buffer.from(`${giftId}.${now + CLAIM_TOKEN_TTL_MS}`).toString("base64url");
+  return `${payload}.${sign(payload)}`;
 }
 
-/**
- * Validates a claim token and returns its payload or a reason for rejection.
- *
- * @param token - JWT string from the deep-link URL.
- */
-export async function validateClaimToken(token: string): Promise<ClaimTokenValidation> {
-  try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
-      audience: CLAIM_TOKEN_AUDIENCE,
-      issuer: CLAIM_TOKEN_ISSUER,
-    });
+/** Verify a claim token's signature and expiry. */
+export function verifyClaimToken(token: string, now = Date.now()): ClaimTokenResult {
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return { valid: false, reason: "invalid" };
 
-    const giftId = payload.giftId;
-    if (typeof giftId !== "string" || !giftId) {
-      return { valid: false, reason: "invalid" };
-    }
-
-    return { valid: true, giftId };
-  } catch (err) {
-    if (err instanceof joseErrors.JWTExpired) {
-      return { valid: false, reason: "expired" };
-    }
+  const expected = Buffer.from(sign(payload));
+  const actual = Buffer.from(signature);
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
     return { valid: false, reason: "invalid" };
   }
+
+  const [giftId, expiresAt] = Buffer.from(payload, "base64url").toString().split(".");
+  if (!giftId || !Number(expiresAt)) return { valid: false, reason: "invalid" };
+  if (Number(expiresAt) < now) return { valid: false, reason: "expired" };
+
+  return { valid: true, giftId };
 }

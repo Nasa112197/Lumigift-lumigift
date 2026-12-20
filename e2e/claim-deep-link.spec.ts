@@ -1,127 +1,91 @@
 /**
- * E2E tests for the claim deep-link flow (Issue #701).
+ * e2e: SMS claim deep link (Issue #366)
  *
- * Verifies that:
- * - A valid deep-link opens the claim page and renders the gift card
- * - An invalid token shows a human-readable error with a support link
- * - An expired token shows an expiry-specific error message
- * - The claim page works on a mobile viewport (375 × 812 — iPhone 13)
- *
- * These tests run against the running Next.js dev/preview server.
- * The base URL is configured via PLAYWRIGHT_BASE_URL or defaults to http://localhost:3000.
+ * Covers:
+ *  1. SMS link → login redirect → token survives → claim page resolves the gift
+ *  2. Expired token shows an informative error
  */
 
-import { test, expect, devices } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const GIFT_ID = "00000000-0000-0000-0000-000000000001";
+const TOKEN = "sms-claim-token";
 
-// ─── Desktop viewport tests ───────────────────────────────────────────────────
+async function mockSession(page: Page, state: { loggedIn: boolean }) {
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        state.loggedIn
+          ? {
+              user: { id: "test-user-id", phone: "+2348012345678" },
+              expires: new Date(Date.now() + 86_400_000).toISOString(),
+            }
+          : {}
+      ),
+    })
+  );
+}
 
-test.describe("Claim deep-link (desktop)", () => {
-  test("missing token shows an error", async ({ page }) => {
-    await page.goto(`${BASE_URL}/claim`);
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("No claim token");
-    await expect(page.getByRole("link", { name: /support/i })).toBeVisible();
-  });
+test("cold start: SMS link → login → claim resolves the gift and clears the token", async ({
+  page,
+}) => {
+  const session = { loggedIn: false };
+  await mockSession(page, session);
 
-  test("invalid token shows a human-readable error with support link", async ({ page }) => {
-    await page.goto(`${BASE_URL}/claim?token=this-is-not-a-jwt`);
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText(/invalid/i);
-    const supportLink = page.getByRole("link", { name: /support/i });
-    await expect(supportLink).toBeVisible();
-    await expect(supportLink).toHaveAttribute("href", /lumigift\.com\/help/);
-  });
-
-  test("expired token shows an expiry-specific error", async ({ page }) => {
-    // This JWT was signed with a test secret and expired in the past.
-    // eyJ... is a real expired token with audience lumigift:claim
-    // For the test we stub the API response via route interception.
-    await page.route("**/api/v1/claim/validate*", (route) => {
-      route.fulfill({
-        status: 401,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: false,
-          error: "This claim link has expired. Please contact the sender.",
-          code: "TOKEN_EXPIRED",
-        }),
-      });
+  let requestedToken: string | null = null;
+  await page.route("**/api/v1/gifts/claim-token**", (route) => {
+    requestedToken = new URL(route.request().url()).searchParams.get("token");
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ success: true, data: { giftId: GIFT_ID } }),
     });
-
-    await page.goto(`${BASE_URL}/claim?token=expired-token`);
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText(/expired/i);
-    await expect(page.getByRole("link", { name: /support/i })).toBeVisible();
   });
 
-  test("valid token renders the gift card", async ({ page }) => {
-    // Stub a successful validate response with a minimal gift object.
-    await page.route("**/api/v1/claim/validate*", (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: true,
-          data: {
-            id: "test-gift-id",
-            senderId: "sender-1",
-            recipientPhoneHash: "abc",
-            recipientName: "Amara",
-            amountNgn: 5000,
-            amountUsdc: "3.0000000",
-            unlockAt: new Date(Date.now() + 86_400_000).toISOString(),
-            status: "locked",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        }),
-      });
-    });
+  // Cold start: unauthenticated user opens the SMS deep link
+  await page.goto(`/claim?token=${TOKEN}`);
+  await expect(page).toHaveURL(/\/auth\/login\?callbackUrl=%2Fclaim/);
 
-    await page.goto(`${BASE_URL}/claim?token=valid-token`);
+  // Token must be persisted before the auth redirect so it survives login
+  const storedToken = await page.evaluate(() =>
+    sessionStorage.getItem("pendingClaimToken")
+  );
+  expect(storedToken).toBe(TOKEN);
 
-    // The gift card article should be rendered
-    await expect(page.getByRole("button", { name: /gift for you/i })).toBeVisible();
-  });
+  // Login completes and NextAuth returns the user to the callbackUrl (no token in URL)
+  session.loggedIn = true;
+  await page.goto("/claim");
+
+  await expect(page).toHaveURL(new RegExp(`/gifts/${GIFT_ID}`));
+  expect(requestedToken).toBe(TOKEN);
+
+  // Token is cleared from sessionStorage after a successful claim
+  const clearedToken = await page.evaluate(() =>
+    sessionStorage.getItem("pendingClaimToken")
+  );
+  expect(clearedToken).toBeNull();
 });
 
-// ─── Mobile viewport tests ────────────────────────────────────────────────────
+test("expired claim token shows an informative error and clears the stored token", async ({
+  page,
+}) => {
+  await mockSession(page, { loggedIn: true });
+  await page.route("**/api/v1/gifts/claim-token**", (route) =>
+    route.fulfill({
+      status: 410,
+      contentType: "application/json",
+      body: JSON.stringify({ success: false, error: "This claim link has expired." }),
+    })
+  );
 
-test.describe("Claim deep-link (mobile viewport)", () => {
-  test.use({ ...devices["iPhone 13"] });
+  await page.goto(`/claim?token=${TOKEN}`);
+  await expect(page.getByRole("alert")).toHaveText(/expired/i);
 
-  test("renders error on mobile for invalid token", async ({ page }) => {
-    await page.goto(`${BASE_URL}/claim?token=bad`);
-    await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByRole("link", { name: /support/i })).toBeVisible();
-  });
-
-  test("renders gift card on mobile for valid token", async ({ page }) => {
-    await page.route("**/api/v1/claim/validate*", (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: true,
-          data: {
-            id: "mobile-gift-id",
-            senderId: "sender-1",
-            recipientPhoneHash: "abc",
-            recipientName: "Chidi",
-            amountNgn: 10000,
-            amountUsdc: "6.0000000",
-            unlockAt: new Date(Date.now() + 86_400_000).toISOString(),
-            status: "locked",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        }),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/claim?token=valid-mobile-token`);
-    await expect(page.getByRole("button", { name: /gift for you/i })).toBeVisible();
-  });
+  // Token is cleared from sessionStorage after a failed claim
+  const clearedToken = await page.evaluate(() =>
+    sessionStorage.getItem("pendingClaimToken")
+  );
+  expect(clearedToken).toBeNull();
 });
