@@ -76,9 +76,8 @@ export function withErrorHandler(handler: Handler): Handler {
           success: false,
           error: mapped.publicMessage,
           code: mapped.code,
-          // correlationId in the body makes it easy for clients to report issues
-          ...(correlationId ? { correlationId } : {}),
-        } as ApiError & { correlationId?: string },
+          requestId: correlationId,
+        },
         { status: mapped.status }
       );
       res.headers.set("X-API-Version", API_VERSION);

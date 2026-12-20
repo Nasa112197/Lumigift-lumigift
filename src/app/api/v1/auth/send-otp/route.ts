@@ -28,7 +28,7 @@ export const POST = withErrorHandler(
 
     if (!phone) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Invalid phone number" },
+        { success: false, error: "Invalid phone number", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -39,7 +39,11 @@ export const POST = withErrorHandler(
     const phoneCheck = await checkRateLimit(`rl:otp:phone:${phone}`, 3, 600);
     if (!phoneCheck.allowed) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Too many OTP requests for this number." },
+        {
+          success: false,
+          error: "Too many OTP requests for this number.",
+          code: "RATE_LIMIT_EXCEEDED",
+        },
         { status: 429, headers: { "Retry-After": String(phoneCheck.retryAfter) } }
       );
     }
@@ -48,7 +52,11 @@ export const POST = withErrorHandler(
     const ipCheck = await checkRateLimit(`rl:otp:ip:${ip}`, 10, 3600);
     if (!ipCheck.allowed) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Too many OTP requests from this IP." },
+        {
+          success: false,
+          error: "Too many OTP requests from this IP.",
+          code: "RATE_LIMIT_EXCEEDED",
+        },
         { status: 429, headers: { "Retry-After": String(ipCheck.retryAfter) } }
       );
     }

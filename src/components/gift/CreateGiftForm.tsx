@@ -21,9 +21,33 @@ import styles from "./CreateGiftForm.module.css";
 
 type Step = "form" | "preview";
 
+/**
+ * Returns true when the given datetime-local string falls within a DST
+ * transition gap — i.e. the wall-clock time is repeated or skipped.
+ * Uses the Intl API to detect offsets before and after the candidate time.
+ */
+function isAmbiguousDstTransition(datetimeLocalStr: string): boolean {
+  if (!datetimeLocalStr) return false;
+  try {
+    const d = new Date(datetimeLocalStr);
+    if (isNaN(d.getTime())) return false;
+    const before = new Date(d.getTime() - 60_000);
+    const after = new Date(d.getTime() + 60_000);
+    const fmt = (dt: Date) =>
+      new Intl.DateTimeFormat("en", { timeZoneName: "short" })
+        .formatToParts(dt)
+        .find((p) => p.type === "timeZoneName")?.value ?? "";
+    return fmt(before) !== fmt(after);
+  } catch {
+    return false;
+  }
+}
+
 export function CreateGiftForm() {
   const [step, setStep] = useState<Step>("form");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<ApiErrorState | null>(null);
   const [usdcEquivalent, setUsdcEquivalent] = useState("…");
   const [showUnregisteredWarning, setShowUnregisteredWarning] = useState(false);
   const [recipientRegistered, setRecipientRegistered] = useState<boolean | null>(null);
@@ -237,7 +261,7 @@ export function CreateGiftForm() {
             </div>
           </div>
         </div>
-      </Dialog>
+      )}
     </>
   );
 }

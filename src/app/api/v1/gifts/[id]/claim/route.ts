@@ -14,7 +14,7 @@ export const POST = withErrorHandler(
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Unauthorized" },
+        { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
         { status: 401 }
       );
     }
@@ -27,7 +27,7 @@ export const POST = withErrorHandler(
 
     if (!parsed.success) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: parsed.error.issues[0].message },
+        { success: false, error: parsed.error.issues[0].message, code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -39,7 +39,7 @@ export const POST = withErrorHandler(
     // Return 404 for non-existent or cross-user guesses (avoids enumeration)
     if (!gift) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Gift not found" },
+        { success: false, error: "Gift not found", code: "GIFT_NOT_FOUND" },
         { status: 404 }
       );
     }
@@ -53,7 +53,7 @@ export const POST = withErrorHandler(
       const sessionPhoneHash = hashPhone(phone);
       if (gift.recipientPhoneHash !== sessionPhoneHash) {
         return NextResponse.json<ApiResponse<never>>(
-          { success: false, error: "Gift not found" },
+          { success: false, error: "Gift not found", code: "GIFT_NOT_FOUND" },
           { status: 404 }
         );
       }
@@ -70,6 +70,7 @@ export const POST = withErrorHandler(
             {
               success: false,
               error: "You must complete registration via the invitation to claim this gift",
+              code: "FORBIDDEN",
             },
             { status: 403 }
           );

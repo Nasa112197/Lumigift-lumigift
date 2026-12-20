@@ -22,14 +22,14 @@ export const POST = withErrorHandler(
 
     if (!phone) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Invalid phone number" },
+        { success: false, error: "Invalid phone number", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (displayName.length < 2) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Name must be at least 2 characters" },
+        { success: false, error: "Name must be at least 2 characters", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -42,7 +42,11 @@ export const POST = withErrorHandler(
 
     if (existingUsers.length > 0) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "This phone number is already registered" },
+        {
+          success: false,
+          error: "This phone number is already registered",
+          code: "USER_ALREADY_EXISTS",
+        },
         { status: 409 }
       );
     }
@@ -53,7 +57,7 @@ export const POST = withErrorHandler(
       const invitation = await validateInvitationToken(invitationToken);
       if (!invitation) {
         return NextResponse.json<ApiResponse<never>>(
-          { success: false, error: "Invalid or expired invitation" },
+          { success: false, error: "Invalid or expired invitation", code: "INVALID_INVITATION" },
           { status: 400 }
         );
       }
@@ -61,7 +65,11 @@ export const POST = withErrorHandler(
       // Verify the phone matches the invitation
       if (invitation.recipientPhone !== phone) {
         return NextResponse.json<ApiResponse<never>>(
-          { success: false, error: "Phone number does not match invitation" },
+          {
+            success: false,
+            error: "Phone number does not match invitation",
+            code: "INVITATION_PHONE_MISMATCH",
+          },
           { status: 400 }
         );
       }
@@ -93,7 +101,7 @@ export const POST = withErrorHandler(
     } catch (error) {
       console.error("[register] Error creating user:", error);
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Failed to create user account" },
+        { success: false, error: "Failed to create user account", code: "INTERNAL_ERROR" },
         { status: 500 }
       );
     }

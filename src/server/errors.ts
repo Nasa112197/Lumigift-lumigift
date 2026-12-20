@@ -12,31 +12,54 @@
 
 // ─── Public error code registry ───────────────────────────────────────────────
 
+/**
+ * Stable public error code catalogue (Issue #719).
+ *
+ * Versioning contract:
+ *   - Adding new codes is non-breaking — clients should handle unknown codes gracefully.
+ *   - Removing or renaming existing codes requires a major API version bump.
+ *
+ * Every code here maps to a human-readable message in API responses.
+ * Never remove or rename a code without bumping the major version in openapi.yaml.
+ */
 export const ERROR_CODES = {
-  // Auth
+  // ── Auth ──────────────────────────────────────────────────────────────────
   UNAUTHORIZED: "UNAUTHORIZED",
   FORBIDDEN: "FORBIDDEN",
   SESSION_EXPIRED: "SESSION_EXPIRED",
 
-  // Input
+  // ── Input ─────────────────────────────────────────────────────────────────
   VALIDATION_ERROR: "VALIDATION_ERROR",
   INVALID_PAYLOAD: "INVALID_PAYLOAD",
+  INVALID_OTP: "INVALID_OTP",
 
-  // Gift domain
+  // ── User domain ───────────────────────────────────────────────────────────
+  USER_ALREADY_EXISTS: "USER_ALREADY_EXISTS",
+  USER_NOT_FOUND: "USER_NOT_FOUND",
+  INVALID_INVITATION: "INVALID_INVITATION",
+  INVITATION_PHONE_MISMATCH: "INVITATION_PHONE_MISMATCH",
+
+  // ── Gift domain ───────────────────────────────────────────────────────────
   GIFT_NOT_FOUND: "GIFT_NOT_FOUND",
   GIFT_ALREADY_CLAIMED: "GIFT_ALREADY_CLAIMED",
   GIFT_NOT_UNLOCKED: "GIFT_NOT_UNLOCKED",
   GIFT_INVALID_STATE: "GIFT_INVALID_STATE",
   GIFT_DAILY_LIMIT: "GIFT_DAILY_LIMIT",
+  GIFT_UNLOCK_PASSED: "GIFT_UNLOCK_PASSED",
 
-  // Payment domain
+  // ── Payment domain ────────────────────────────────────────────────────────
   PAYMENT_FAILED: "PAYMENT_FAILED",
   PAYMENT_INVALID_SIGNATURE: "PAYMENT_INVALID_SIGNATURE",
   IDEMPOTENCY_CONFLICT: "IDEMPOTENCY_CONFLICT",
   RATE_SLIPPAGE: "RATE_SLIPPAGE",
   RATE_EXPIRED: "RATE_EXPIRED",
 
-  // Infrastructure
+  // ── Upload domain ─────────────────────────────────────────────────────────
+  UPLOAD_INVALID_TYPE: "UPLOAD_INVALID_TYPE",
+  UPLOAD_TOO_LARGE: "UPLOAD_TOO_LARGE",
+  UPLOAD_FAILED: "UPLOAD_FAILED",
+
+  // ── Infrastructure ────────────────────────────────────────────────────────
   RATE_LIMIT_EXCEEDED: "RATE_LIMIT_EXCEEDED",
   INTERNAL_ERROR: "INTERNAL_ERROR",
 } as const;
@@ -65,11 +88,12 @@ export class AppError extends Error {
   }
 
   /** Serialise to a safe public response body — no internal details. */
-  toResponse() {
+  toResponse(requestId?: string) {
     return {
       success: false as const,
       error: this.message,
       code: this.code,
+      ...(requestId ? { requestId } : {}),
     };
   }
 }

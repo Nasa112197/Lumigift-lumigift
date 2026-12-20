@@ -12,7 +12,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, context: unknown) 
 
   if (!gift) {
     return NextResponse.json<ApiResponse<never>>(
-      { success: false, error: "Gift not found" },
+      { success: false, error: "Gift not found", code: "GIFT_NOT_FOUND" },
       { status: 404 }
     );
   }
@@ -55,7 +55,7 @@ export const DELETE = withErrorHandler(
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Unauthorized" },
+        { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
         { status: 401 }
       );
     }
@@ -65,7 +65,7 @@ export const DELETE = withErrorHandler(
 
     if (!gift) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Gift not found" },
+        { success: false, error: "Gift not found", code: "GIFT_NOT_FOUND" },
         { status: 404 }
       );
     }
@@ -73,21 +73,29 @@ export const DELETE = withErrorHandler(
     const userId = (session.user as { id: string }).id;
     if (gift.senderId !== userId) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Forbidden" },
+        { success: false, error: "Forbidden", code: "FORBIDDEN" },
         { status: 403 }
       );
     }
 
     if (gift.status !== "locked" && gift.status !== "pending_payment") {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Gift cannot be cancelled in its current state" },
+        {
+          success: false,
+          error: "Gift cannot be cancelled in its current state",
+          code: "GIFT_INVALID_STATE",
+        },
         { status: 409 }
       );
     }
 
     if (new Date() >= gift.unlockAt) {
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Gift unlock time has already passed" },
+        {
+          success: false,
+          error: "Gift unlock time has already passed",
+          code: "GIFT_UNLOCK_PASSED",
+        },
         { status: 409 }
       );
     }
