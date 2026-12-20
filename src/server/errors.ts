@@ -31,13 +31,7 @@ export const ERROR_CODES = {
   // ── Input ─────────────────────────────────────────────────────────────────
   VALIDATION_ERROR: "VALIDATION_ERROR",
   INVALID_PAYLOAD: "INVALID_PAYLOAD",
-  INVALID_OTP: "INVALID_OTP",
-
-  // ── User domain ───────────────────────────────────────────────────────────
-  USER_ALREADY_EXISTS: "USER_ALREADY_EXISTS",
-  USER_NOT_FOUND: "USER_NOT_FOUND",
-  INVALID_INVITATION: "INVALID_INVITATION",
-  INVITATION_PHONE_MISMATCH: "INVITATION_PHONE_MISMATCH",
+  NOT_FOUND: "NOT_FOUND",
 
   // ── Gift domain ───────────────────────────────────────────────────────────
   GIFT_NOT_FOUND: "GIFT_NOT_FOUND",
@@ -45,21 +39,21 @@ export const ERROR_CODES = {
   GIFT_NOT_UNLOCKED: "GIFT_NOT_UNLOCKED",
   GIFT_INVALID_STATE: "GIFT_INVALID_STATE",
   GIFT_DAILY_LIMIT: "GIFT_DAILY_LIMIT",
-  GIFT_UNLOCK_PASSED: "GIFT_UNLOCK_PASSED",
+  GIFT_NOT_CANCELLABLE: "GIFT_NOT_CANCELLABLE",
 
   // ── Payment domain ────────────────────────────────────────────────────────
   PAYMENT_FAILED: "PAYMENT_FAILED",
   PAYMENT_INVALID_SIGNATURE: "PAYMENT_INVALID_SIGNATURE",
+  REFUND_FAILED: "REFUND_FAILED",
   IDEMPOTENCY_CONFLICT: "IDEMPOTENCY_CONFLICT",
   RATE_SLIPPAGE: "RATE_SLIPPAGE",
   RATE_EXPIRED: "RATE_EXPIRED",
 
-  // ── Upload domain ─────────────────────────────────────────────────────────
-  UPLOAD_INVALID_TYPE: "UPLOAD_INVALID_TYPE",
-  UPLOAD_TOO_LARGE: "UPLOAD_TOO_LARGE",
-  UPLOAD_FAILED: "UPLOAD_FAILED",
+  // Verification / privacy
+  VERIFICATION_FAILED: "VERIFICATION_FAILED",
+  ACCOUNT_HAS_ACTIVE_GIFTS: "ACCOUNT_HAS_ACTIVE_GIFTS",
 
-  // ── Infrastructure ────────────────────────────────────────────────────────
+  // Infrastructure
   RATE_LIMIT_EXCEEDED: "RATE_LIMIT_EXCEEDED",
   INTERNAL_ERROR: "INTERNAL_ERROR",
 } as const;
