@@ -6,6 +6,7 @@ import type { Gift, GiftStatus } from "@/types";
 import { GiftStatusBadge } from "@/components/ui/GiftStatusBadge";
 import { formatNGN } from "@/lib/currency";
 import { formatUnlockDate } from "@/lib/dateFormat";
+import { resolveTheme } from "@/lib/giftThemes";
 import { ClaimButton } from "./ClaimButton";
 import { ShareGift } from "./ShareGift";
 import styles from "./GiftCard.module.css";
@@ -28,6 +29,8 @@ export function GiftCard({ gift, perspective, recipientStellarKey }: GiftCardPro
   const [status, setStatus] = useState<GiftStatus>(gift.status);
   const isLocked = status === "locked";
   const name = perspective === "sender" ? `To: ${gift.recipientName}` : "A gift for you";
+
+  const theme = resolveTheme(gift.themeId);
 
   const amountLabel =
     isLocked && perspective === "recipient" ? "amount hidden" : formatNGN(gift.amountNgn);
@@ -55,6 +58,11 @@ export function GiftCard({ gift, perspective, recipientStellarKey }: GiftCardPro
       aria-label={cardLabel}
       onClick={handleActivate}
       onKeyDown={handleKeyDown}
+      style={{
+        background: theme.background,
+        color: theme.textColor,
+        borderColor: theme.accentColor,
+      }}
     >
       <div className={styles.header}>
         <span className={styles.name}>{name}</span>

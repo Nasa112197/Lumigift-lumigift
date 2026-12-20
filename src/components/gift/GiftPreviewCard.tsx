@@ -1,19 +1,28 @@
 import type { CreateGiftInput } from "@/types/schemas";
 import type { GiftTemplate } from "@/lib/giftTemplates";
+import { resolveTheme, type GiftTheme } from "@/lib/giftThemes";
 import { formatUnlockDate } from "@/lib/dateFormat";
 import styles from "./GiftPreviewCard.module.css";
 
 interface GiftPreviewCardProps {
   data: Partial<CreateGiftInput>;
   template?: GiftTemplate;
+  theme?: GiftTheme;
   onEdit: (step: number) => void;
 }
 
-export function GiftPreviewCard({ data, template, onEdit }: GiftPreviewCardProps) {
+export function GiftPreviewCard({ data, template, theme, onEdit }: GiftPreviewCardProps) {
   const unlockDate = data.unlockAt ? new Date(data.unlockAt) : null;
+  const resolvedTheme = resolveTheme(theme?.id);
+
+  const cardStyle = {
+    background: resolvedTheme.background,
+    color: resolvedTheme.textColor,
+    borderColor: resolvedTheme.accentColor,
+  };
 
   return (
-    <article className={styles.card}>
+    <article className={styles.card} style={cardStyle}>
       <div className={styles.header}>
         <span className={styles.emoji}>{template?.emoji ?? "🎁"}</span>
         <div>

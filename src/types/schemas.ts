@@ -32,6 +32,7 @@ export const createGiftSchema = z.object({
   paymentProvider: z.enum(["paystack", "stripe"]),
   recipientIsRegistered: z.boolean().default(false),
   recipientEmail: z.string().email("Enter a valid email address").optional(),
+  themeId: z.string().max(64).optional(),
 });
 
 export const verifyOtpSchema = z.object({

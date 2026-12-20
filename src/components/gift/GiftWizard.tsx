@@ -11,7 +11,9 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { TemplateSelector } from "./TemplateSelector";
 import { WizardProgress } from "./WizardProgress";
 import { GiftPreviewCard } from "./GiftPreviewCard";
+import { ThemePicker } from "./ThemePicker";
 import { BLANK_TEMPLATE, type GiftTemplate } from "@/lib/giftTemplates";
+import { DEFAULT_THEME, type GiftTheme } from "@/lib/giftThemes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./GiftWizard.module.css";
 
@@ -49,6 +51,7 @@ export function GiftWizard() {
   });
 
   const [template, setTemplate] = useState<GiftTemplate>(BLANK_TEMPLATE);
+  const [theme, setTheme] = useState<GiftTheme>(DEFAULT_THEME);
   const [error, setError] = useState<string | null>(null);
   const [mutationOutcome, setMutationOutcome] = useState<MutationOutcome>("idle");
 
@@ -136,7 +139,7 @@ export function GiftWizard() {
             // preventing a second gift from being created on reconnect.
             "Idempotency-Key": idempotencyKeyRef.current,
           },
-          body: JSON.stringify(data),
+          body: JSON.stringify({ ...data, themeId: theme.id }),
         });
 
         responseReceived = true;
@@ -168,7 +171,7 @@ export function GiftWizard() {
         setLoading(false);
       }
     },
-    [isOnline]
+    [isOnline, theme]
   );
 
   const onSubmit = async (data: CreateGiftFormInput) => {
@@ -255,6 +258,7 @@ export function GiftWizard() {
             />
             {errors.message && <span className="input-error-msg">{errors.message.message}</span>}
           </div>
+          <ThemePicker selectedId={theme.id} onChange={setTheme} />
           <div className={styles.nav}>
             <Button variant="secondary" onClick={back}>
               Back
@@ -292,6 +296,7 @@ export function GiftWizard() {
           <GiftPreviewCard
             data={getValues()}
             template={template}
+            theme={theme}
             onEdit={(targetStep) => {
               persistDraft(targetStep);
               setStep(targetStep);

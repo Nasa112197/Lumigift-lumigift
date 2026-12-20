@@ -37,6 +37,7 @@ export interface Gift {
   contractId?: string; // Soroban escrow contract instance
   stellarTxHash?: string; // funding transaction hash
   claimTxHash?: string; // claim transaction hash
+  themeId?: string; // visual theme chosen by the sender (issue #700)
   createdAt: Date;
   updatedAt: Date;
 }

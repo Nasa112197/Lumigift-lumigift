@@ -84,6 +84,7 @@ export async function createGift(
     message: sanitizedMessage,
     unlockAt: new Date(input.unlockAt),
     status: "pending_payment",
+    themeId: input.themeId ?? "classic",
     createdAt: new Date(),
     updatedAt: new Date(),
   };
