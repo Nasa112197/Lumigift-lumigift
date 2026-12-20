@@ -86,3 +86,38 @@ export async function sendGiftInvitation(
     api_key: serverConfig.termii.apiKey,
   });
 }
+
+/**
+ * Sends a deep-link SMS to a registered recipient so they can open the gift
+ * claim page directly without navigating the app (Issue #701).
+ *
+ * The link format is: https://lumigift.com/claim?token=<JWT>
+ * iOS Universal Links / Android App Links pick up the domain so the app opens
+ * directly; the web PWA serves as the fallback.
+ *
+ * @param phone - E.164-formatted destination phone number.
+ * @param claimToken - Signed JWT that pre-fills the claim page token.
+ * @param senderName - Display name of the gift sender.
+ * @returns Resolves when the SMS has been dispatched to Termii.
+ * @throws If the Termii API returns a non-2xx response.
+ */
+export async function sendClaimDeepLinkSms(
+  phone: string,
+  claimToken: string,
+  senderName: string
+): Promise<void> {
+  const appUrl = serverConfig.app.url ?? "https://lumigift.com";
+  const claimUrl = `${appUrl}/claim?token=${encodeURIComponent(claimToken)}`;
+
+  await termiiClient.post("/sms/send", {
+    to: phone,
+    from: serverConfig.termii.senderId,
+    sms:
+      `${senderName} sent you a Lumigift! 🎁\n` +
+      `Tap to claim it: ${claimUrl}\n` +
+      `Link expires in 30 days.`,
+    type: "plain",
+    channel: "generic",
+    api_key: serverConfig.termii.apiKey,
+  });
+}

@@ -8,6 +8,8 @@ import { serverConfig } from "@/server/config";
 import { assertValidTransition } from "./gift-state-machine";
 import { createGiftInvitation } from "./invitation.service";
 import { sendGiftInvitation } from "@/lib/sms";
+import { issueClaimToken } from "./claim-token.service";
+import { sendClaimDeepLinkSms } from "@/lib/sms";
 import { stripHtmlTags } from "@/lib/sanitize";
 import { createAuditLog } from "./audit.service";
 import { sendGiftReceivedEmail } from "@/lib/email";
@@ -132,6 +134,22 @@ export async function createGift(
       console.error("[gift] Failed to create/send invitation:", err);
       // Don't block gift creation on invitation failure
     }
+  } else {
+    // Registered recipient: send a deep-link SMS so they can open the gift directly
+    try {
+      const { rows: senderRows } = await pool.query<{ display_name: string }>(
+        "SELECT display_name FROM users WHERE id = $1",
+        [senderId]
+      );
+      const senderName = senderRows[0]?.display_name || "Someone";
+      const claimToken = await issueClaimToken(id);
+
+      sendClaimDeepLinkSms(input.recipientPhone, claimToken, senderName).catch((err: unknown) =>
+        console.error("[gift] sendClaimDeepLinkSms failed:", err)
+      );
+    } catch (err: unknown) {
+      console.error("[gift] Failed to send deep-link SMS:", err);
+    }
   }
 
   const payment = await initializePayment({
@@ -144,10 +162,15 @@ export async function createGift(
 
   // Send email notification if recipient email is available (optional field)
   if (input.recipientEmail) {
-    sendGiftReceivedEmail(input.recipientEmail, {
-      recipientName: input.recipientName,
-      unlockAt: new Date(input.unlockAt),
-    }).catch((err: unknown) => console.error("[email] gift_received failed:", err));
+    issueClaimToken(id)
+      .then((claimToken) => {
+        sendGiftReceivedEmail(input.recipientEmail!, {
+          recipientName: input.recipientName,
+          unlockAt: new Date(input.unlockAt),
+          claimToken,
+        }).catch((err: unknown) => console.error("[email] gift_received failed:", err));
+      })
+      .catch((err: unknown) => console.error("[email] issueClaimToken failed:", err));
   }
 
   return { gift, paymentUrl: payment.authorizationUrl };
