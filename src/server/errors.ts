@@ -46,7 +46,11 @@ export const ERROR_CODES = {
   // Infrastructure
   RATE_LIMIT_EXCEEDED: "RATE_LIMIT_EXCEEDED",
   INTERNAL_ERROR: "INTERNAL_ERROR",
+  SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
 } as const;
+
+/** Seconds clients should wait before retrying a 503 caused by a DB outage/failover. */
+export const DB_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
@@ -105,12 +109,46 @@ export interface MappedError {
   status: number;
   /** Safe public message — never contains internal details. */
   publicMessage: string;
+  /** Set for 503 responses; emitted as the `Retry-After` header. */
+  retryAfterSeconds?: number;
+}
+
+/**
+ * Postgres/Node network error codes that mean "the database is unreachable or
+ * its connection was dropped" (e.g. primary killed, failover in progress).
+ * SQLSTATE class 08 (connection exception) and 57P01–57P03 (admin shutdown,
+ * crash shutdown, cannot connect now) are matched by prefix/exact code below.
+ */
+const DB_UNAVAILABLE_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  "EAI_AGAIN",
+  "57P01",
+  "57P02",
+  "57P03",
+  "53300", // too_many_connections
+]);
+
+/** node-postgres client messages emitted when the pool/connection itself fails. */
+const DB_UNAVAILABLE_MESSAGE =
+  /timeout exceeded when trying to connect|connection terminated|client has encountered a connection error|server closed the connection/i;
+
+function isDbUnavailableError(err: Error): boolean {
+  const code = (err as Error & { code?: unknown }).code;
+  if (typeof code === "string") {
+    if (DB_UNAVAILABLE_ERROR_CODES.has(code) || code.startsWith("08")) return true;
+  }
+  return DB_UNAVAILABLE_MESSAGE.test(err.message);
 }
 
 /**
  * Maps any thrown error to a stable public code and HTTP status.
  * If the error is already an AppError, its values are returned as-is.
- * Otherwise a generic INTERNAL_ERROR is used so no provider secrets leak.
+ * Database connectivity failures map to 503 SERVICE_UNAVAILABLE with a
+ * Retry-After hint. Otherwise a generic INTERNAL_ERROR is used so no provider
+ * secrets or DB internals leak.
  */
 export function mapError(err: unknown): MappedError {
   if (err instanceof AppError) {
@@ -118,6 +156,15 @@ export function mapError(err: unknown): MappedError {
       code: err.code,
       status: err.httpStatus,
       publicMessage: err.message,
+    };
+  }
+
+  if (err instanceof Error && isDbUnavailableError(err)) {
+    return {
+      code: "SERVICE_UNAVAILABLE",
+      status: 503,
+      publicMessage: "Service temporarily unavailable. Please retry shortly.",
+      retryAfterSeconds: DB_UNAVAILABLE_RETRY_AFTER_SECONDS,
     };
   }
 
