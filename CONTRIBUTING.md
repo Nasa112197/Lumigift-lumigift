@@ -212,6 +212,13 @@ regexes = ["the-matching-pattern"]
 
 Never disable the hook entirely or use `--no-verify` to bypass it. If you believe the detection is wrong, open an issue or update the allowlist instead.
 
+**Policy:**
+
+- **Pre-commit** blocks the commit if gitleaks is missing or finds a match.
+- **CI** (`ci.yml`, `secret-scan` job) runs gitleaks over every PR's commit range and on pushes to `main`/`develop`. A failing scan must block merge. This requires the `Secret Scan (gitleaks)` check to be marked as required in branch protection for `main`.
+- **Allowlist changes** in `.gitleaks.toml` are reviewed as security-sensitive changes. Each entry needs a description of why the value is not a secret, and a path or regex scoped as narrowly as possible.
+- **If a real secret is committed** (even if it was never pushed, assume it is compromised): rotate it at the provider immediately, then remove it from history. Do not rely on deleting it in a later commit.
+
 **To run the scan manually** against all staged changes:
 
 ```bash
