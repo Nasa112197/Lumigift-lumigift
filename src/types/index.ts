@@ -49,6 +49,8 @@ export interface Gift {
   mediaUrl?: string;
   /** Background theme id selected in the gift wizard (see lib/giftThemes). */
   themeId?: string;
+  /** Occasion the gift was created for (see lib/giftTemplates). */
+  occasion?: string;
   unlockAt: Date;
   status: GiftStatus;
   contractId?: string; // Soroban escrow contract instance

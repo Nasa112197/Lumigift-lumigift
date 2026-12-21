@@ -177,6 +177,7 @@ export async function createGift(
     amountUsdc,
     message: sanitizedMessage,
     themeId: input.themeId,
+    occasion: input.occasion,
     unlockAt: new Date(input.unlockAt),
     provider: "paystack",
     paymentReference,
