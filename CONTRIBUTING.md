@@ -170,7 +170,7 @@ CI runs the same commands (see `.github/workflows/ci.yml`). A PR cannot be merge
 
 ## Architecture Overview
 
-Lumigift is a Next.js application backed by a Soroban smart contract on Stellar. The full diagram and component responsibilities are documented in [`docs/architecture.md`](docs/architecture.md).
+Lumigift is a Next.js application backed by a Soroban smart contract on Stellar. The full diagram and component responsibilities are documented in [`docs/architecture.md`](docs/architecture.md). The gift state machine (every status, transition, and edge case) is documented in [`docs/architecture/gift-lifecycle.md`](docs/architecture/gift-lifecycle.md).
 
 At a high level:
 

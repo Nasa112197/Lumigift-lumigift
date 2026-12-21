@@ -335,6 +335,7 @@ Subscribe on the status page to receive incident notifications.
 - **Incident response playbook** — [docs/ops/incident-response.md](docs/ops/incident-response.md)
 - **Privacy & data retention** — [docs/privacy-data-retention.md](docs/privacy-data-retention.md), including the [NDPR subject access request (SAR) procedure](docs/privacy-data-retention.md#subject-access-request-sar-process)
 - **Architecture decision records** — [docs/adr/README.md](docs/adr/README.md)
+- **Gift lifecycle and state machine** — [docs/architecture/gift-lifecycle.md](docs/architecture/gift-lifecycle.md), including the state diagram and edge cases
 
 ---
 
