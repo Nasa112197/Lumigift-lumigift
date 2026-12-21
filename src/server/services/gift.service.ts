@@ -13,6 +13,7 @@ import { createAuditLog } from "./audit.service";
 import { sendGiftReceivedEmail } from "@/lib/email";
 import type { GiftCursorPosition } from "./gift-cursor";
 import { incrementFunnelCounter, recordFunnelTransition } from "@/lib/metrics";
+import { recordInAppNotification } from "./in-app-notification.service";
 import {
   findGiftById,
   findGiftsBySender,
@@ -327,6 +328,23 @@ export async function updateGiftStatus(id: string, status: GiftStatus): Promise<
       // gift-status update path.
       console.error("[gift.service] Redis publish failed for gift status change:", err);
     });
+
+  // In-app notification centre (Issue #699). Best-effort; never blocks the update.
+  if (status === "funded") {
+    void recordInAppNotification(
+      { phoneHash: gift.recipientPhoneHash },
+      "gift_received",
+      "You have received a gift on Lumigift.",
+      id
+    );
+  } else if (status === "unlocked") {
+    void recordInAppNotification(
+      { phoneHash: gift.recipientPhoneHash },
+      "gift_unlocked",
+      "A gift you received is now unlocked and ready to claim.",
+      id
+    );
+  }
 
   // Create audit log for status change
   const eventType =
