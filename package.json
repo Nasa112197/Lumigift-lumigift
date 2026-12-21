@@ -29,6 +29,8 @@
     "format:check": "prettier --check .",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
+    "pact:verify": "jest src/__tests__/pact/consumer --passWithNoTests",
+    "pact:publish": "ts-node scripts/pact-publish.ts",
     "test:coverage": "jest --coverage",
     "mutation": "stryker run",
     "contract:build": "cd contracts && stellar contract build",
