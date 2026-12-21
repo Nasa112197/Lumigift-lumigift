@@ -914,20 +914,28 @@ explicit human approval. The workflow lives in `.github/workflows/deploy-canary.
    - The previous (stable) deployment continues to serve the remaining 90%
      (the "blue" side of blue-green).
 
-2. **Monitoring window (15 minutes)**
-   - The canary is monitored for **15 minutes**.
-   - The gate metric is the **error rate** (5xx responses / total requests),
-     sourced from the `LumigiftHighErrorRate` alert and the Grafana/Loki
-     dashboards (see [Log Aggregation](#log-aggregation)).
+2. **Baseline capture (before any traffic shift)**
+   - The workflow reads the production error rate over the 10 minutes before
+     routing and stores it as the **baseline**. If Sentry cannot be read, no
+     traffic is routed.
 
-3. **Automatic rollback on error-rate breach**
-   - If the canary error rate **exceeds 1%** at any point during the 15-minute
-     window, the workflow **automatically rolls back**: traffic is shifted back
-     to the stable deployment and the canary is discarded. No approval is needed
-     for an automatic rollback.
+3. **Monitoring window (10 minutes)**
+   - The canary is monitored for **10 minutes**, polled every 2 minutes.
+   - The gate metric is the **error rate** (errored requests / total requests),
+     read from the Sentry Stats API by `scripts/canary-error-rate.sh`.
 
-4. **Promote to production (explicit approval)**
-   - If the canary stays below 1% error rate for the full window, the workflow
+4. **Automatic rollback on error-rate breach**
+   - If the error rate **exceeds baseline + 1 percentage point** at any poll,
+     the workflow **automatically rolls back**: traffic is shifted back to the
+     stable deployment (canary traffic set to 0%) and the canary is discarded.
+     A Slack alert is sent when `SLACK_WEBHOOK_URL` is set. No approval is needed.
+   - A Sentry read failure during monitoring counts as a breach (fail closed).
+   - A failed smoke test on the canary also triggers the same rollback.
+   - Detection happens within one poll (≤2 min) of the breach; the rollback job
+     then runs. Target: traffic restored within 5 minutes of the breach.
+
+5. **Promote to production (explicit approval)**
+   - If the canary stays at or below baseline + 1% for the full window, the workflow
      pauses at the `production` GitHub Environment, which requires **explicit
      approval** from a designated reviewer.
    - On approval, the canary is promoted to 100% of traffic (green becomes blue).
@@ -941,16 +949,30 @@ explicit human approval. The workflow lives in `.github/workflows/deploy-canary.
 4. Only members of the required reviewers configured on the `production`
    environment (Settings → Environments → `production`) can approve.
 
-> **Do not approve** if the canary error rate is trending toward 1%, if there are
+> **Do not approve** if the canary error rate is trending toward baseline + 1%, if there are
 > open P0/P1 incidents, or outside the agreed release window.
 
 ### Triggering an Automatic Rollback
 
-The automatic rollback is built into `deploy-canary.yml` and fires without
-intervention when the error-rate gate fails. To force the same path manually
-(e.g. you spot a regression the metric missed), re-run the workflow's
-`rollback` job from the Actions UI, or cancel the run before promotion — the
-canary is discarded and traffic returns to the stable deployment.
+The automatic rollback is built into `deploy-canary.yml` (job
+`auto-rollback-canary`) and fires without intervention when the error-rate gate
+or the canary smoke tests fail. To stop a canary yourself (e.g. you spot a
+regression the metric missed), either cancel the run before promotion, or
+shift canary traffic back to 0% directly:
+
+```bash
+# Set the canary traffic split to 0% (stable serves 100%).
+# Uses the same secrets as deploy-canary.yml: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_EDGE_CONFIG_ID.
+npm install -g vercel@latest
+vercel edge-config update "$VERCEL_EDGE_CONFIG_ID" \
+  --token "$VERCEL_TOKEN" \
+  --scope "$VERCEL_ORG_ID" \
+  --patch '[{"op":"upsert","key":"canaryTrafficPercent","value":0}]'
+```
+
+Verify the change took effect before closing the incident (see
+[Post-Rollback Verification](#post-rollback-verification)). If the canary run is
+still active, cancel it so promotion cannot resume.
 
 ### Manual Rollback Procedure
 
