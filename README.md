@@ -350,6 +350,28 @@ The docs are generated with [TypeDoc](https://typedoc.org/) from `src/lib` and `
 npx typedoc
 ```
 
+## Software Bill of Materials (SBOM)
+
+Every GitHub release publishes SBOMs for the production Docker image as release assets (see [Releases](https://github.com/joekeyz8/Lumigift-lumigift/releases)):
+
+| Asset | Format |
+|-------|--------|
+| `lumigift-sbom.spdx.json` | SPDX 2.3 JSON |
+| `lumigift-sbom.cdx.json` | CycloneDX JSON |
+| `*.sigstore.json` | Keyless cosign signature bundle for the SBOM above |
+
+To verify an SBOM was signed by this repository's release workflow:
+
+```bash
+cosign verify-blob \
+  --bundle lumigift-sbom.spdx.json.sigstore.json \
+  --certificate-identity-regexp "https://github.com/joekeyz8/Lumigift-lumigift/.github/workflows/release.yml@.*" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  lumigift-sbom.spdx.json
+```
+
+The release pipeline fails if grype finds any CRITICAL vulnerability in the SBOM. To generate SBOMs locally, run `npm run docker:sbom` after building the image.
+
 ---
 
 ## Contributing
