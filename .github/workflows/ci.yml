@@ -249,6 +249,9 @@ jobs:
     name: Visual Regression (Playwright)
     runs-on: ubuntu-latest
     needs: [build]
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:16
@@ -301,6 +304,18 @@ jobs:
       - name: Build Next.js
         run: npm run build
 
+      # CI=true disables playwright.visual.config.ts webServer, so the app must be started here.
+      - name: Start app (background)
+        run: |
+          npm run start &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/ > /dev/null 2>&1; then
+              echo "App ready after ${i}s"
+              break
+            fi
+            sleep 2
+          done
+
       - name: Run visual snapshot tests
         run: PLAYWRIGHT_BASE_URL=http://localhost:3000 npm run test:visual
         env:
@@ -308,11 +323,39 @@ jobs:
 
       - name: Upload snapshot diff on failure
         if: failure()
+        id: upload-diff
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: visual-snapshot-diff
-          path: e2e/visual/__snapshots__/
+          # Playwright writes <name>-actual.png, <name>-expected.png and <name>-diff.png here.
+          path: test-results/
           retention-days: 7
+
+      - name: Comment failing snapshots on PR
+        if: failure() && github.event_name == 'pull_request'
+        continue-on-error: true  # fork PRs get a read-only token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ARTIFACT_URL: ${{ steps.upload-diff.outputs.artifact-url }}
+        run: |
+          failed=$(find test-results -name '*-actual.png' 2>/dev/null | sed 's#.*/##; s#-actual\.png$##' | sort -u)
+          {
+            echo "## 🖼️ Visual regression failures"
+            echo
+            if [ -n "$failed" ]; then
+              echo "The following snapshots differ from the committed baseline by more than 0.1%:"
+              echo
+              echo "$failed" | sed 's/^/- `/; s/$/`/'
+            else
+              echo "The visual test job failed without producing snapshot diffs (missing baseline or app startup error). Check the job log."
+            fi
+            echo
+            echo "Before/after/diff PNGs: [download the \`visual-snapshot-diff\` artifact]($ARTIFACT_URL) from this run."
+            echo
+            echo "If the change is intentional, run \`npm run test:visual:update\` in a Linux environment (see docs/contributor-testing-guide.md) and commit the updated baselines."
+          } > visual-comment.md
+          gh pr comment "$PR_NUMBER" --body-file visual-comment.md
 
   license-check:
     name: License Audit
