@@ -37,14 +37,30 @@ export const SLO = {
   availability: { target: 0.999, window: "30d" },
   /** Latency: p95 request duration must stay at or below this (ms). */
   latencyP95Ms: { target: 500, window: "30d" },
+  /** Latency: p99 request duration must stay below this (ms). */
+  latencyP99Ms: { target: 2000, window: "30d" },
   /** Payment success rate: successful payments / attempted payments. */
   paymentSuccessRate: { target: 0.995, window: "30d" },
+  /** Gift creation success rate: successful gift creations / attempts. */
+  giftCreationSuccessRate: { target: 0.995, window: "30d" },
+  /** Gift claim success rate: successful claims / attempts. */
+  claimSuccessRate: { target: 0.99, window: "30d" },
 } as const;
 
-/** Burn-rate threshold that triggers the error-budget alert. */
-export const SLO_BURN_RATE_ALERT_THRESHOLD = 2;
-/** Window over which the burn rate is evaluated for alerting. */
-export const SLO_BURN_RATE_ALERT_WINDOW = "1h";
+/** Monthly error budget window in hours (30 days). */
+export const SLO_BUDGET_WINDOW_HOURS = 30 * 24;
+
+/**
+ * Burn-rate alert thresholds. A window alerts when it consumes more than
+ * `budgetFraction` of the monthly error budget:
+ *   burnRate = budgetFraction * SLO_BUDGET_WINDOW_HOURS / windowHours
+ *   1h, 2%: 0.02 * 720 / 1 = 14.4
+ *   6h, 5%: 0.05 * 720 / 6 = 6
+ */
+export const SLO_BURN_RATE_ALERTS = {
+  "1h": { budgetFraction: 0.02, windowHours: 1, threshold: 14.4 },
+  "6h": { budgetFraction: 0.05, windowHours: 6, threshold: 6 },
+} as const;
 
 // ── Timer ─────────────────────────────────────────────────────────────────────
 
