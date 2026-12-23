@@ -1000,6 +1000,102 @@ After rolling back, confirm the system is healthy before closing the incident:
 
 ---
 
+## Staging vs Production Drift (Issue #673)
+
+The **Staging Environment Parity Check** (`.github/workflows/staging-parity.yml`)
+compares staging and production in three ways:
+
+| Check | Job | What is compared | Names/metadata only? |
+|---|---|---|---|
+| Staging keys | `env-parity` | Keys from `.env.example` the workflow can map, present in the `staging` environment | Yes (presence flags) |
+| Production keys | `env-parity-production` | Same mapped keys, present in the `production` environment, diffed against staging | Yes |
+| Schema | `schema-parity` | `public` schema column/type catalog; applied migration versions if both DBs have a `schema_migrations` table | Yes (no row data) |
+
+### Where results show up
+
+- **PR to `main`:** a comment titled "Staging ↔ Production …" is created or
+  updated on the PR, listing each missing or extra key and column by name.
+- **Job summary:** every run writes the same report to the Actions run summary.
+- **Slack:** sent when `SLACK_WEBHOOK_URL` is configured.
+
+### What blocks a merge
+
+- Drift on a **push to `main`**, or on a **same-repo PR to `main`**, fails the
+  `Parity Gate` job.
+- Drift on `develop`, on the weekly schedule, or via the `staging.yml` call is
+  reported but does not fail anything. This is deliberate, so a staging deploy
+  is never blocked by drift.
+- Fork PRs and Dependabot PRs cannot read environment secrets. Their results are
+  reported but never fail the gate.
+- **Required setup:** the gate only blocks a merge if `Parity Gate` is a required
+  status check on `main` (Settings → Branches → branch protection → Require status
+  checks). Without that, a failing gate is only a red X.
+
+### Resolving common drift scenarios
+
+Check the PR comment or job summary first. It names the exact keys and columns.
+
+**1. Key missing from staging (`env-parity` fails)**
+- Add it to the `staging` environment: `gh secret set <NAME> --env staging`
+  (or `gh variable set <NAME> --env staging` for non-secret values such as
+  `STAGING_APP_URL`).
+- Re-run the workflow. Do not copy production secret values into staging.
+
+**2. Key missing from production (`env-parity-production` fails with "defined in staging but MISSING from production")**
+- Generate a new value for production and set it: `gh secret set <NAME> --env production`.
+  Follow [Production Secret Management](./production-secret-management.md).
+- Never copy the staging secret value into production. Staging and production
+  secrets should differ.
+
+**3. Key defined in production but not in staging**
+- Usually a production-only setting that was added by hand. Either add it to
+  staging, or, if it is intentionally production-only, record that decision in
+  `.env.example` and in the mapping.
+
+**4. Key shows as a warning, not a failure ("no staging presence mapping")**
+- The check cannot see GitHub secret/var names it has not been told about. Add
+  the key to the `presence_for` case and to the `HAS_*` env block in **both**
+  `env-parity` and `env-parity-production`, keeping the `MAPPED_KEYS` list in sync.
+
+**5. Schema structure differs (column defined in one database only)**
+- Find the migration that adds or removes the column in `migrations/`. The repo
+  applies these by hand (see [ADR 0004](../adr/0004-database-postgresql.md)).
+- If the migration is missing from one database, apply it there. Staging first,
+  then production, using the same `psql "$DATABASE_URL" -f migrations/<file>.sql`
+  form as `docs/local-dev-setup.md`. Run `bash scripts/lint-migrations.sh` first.
+- If production has a column no migration file creates (a manual hotfix), do not
+  drop it. Add a migration file that reproduces the current state, then record it.
+
+**6. "Migration-version check not run" (informational)**
+- The repo has no migration tracking table, so only the schema structure is
+  compared. To turn on version comparison, create the tracking table once in each
+  database, then record each migration as it is applied:
+
+  ```sql
+  CREATE TABLE IF NOT EXISTS schema_migrations (
+    version    text PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  );
+  INSERT INTO schema_migrations (version) VALUES ('0011_account_deletion_grace_period')
+    ON CONFLICT DO NOTHING;
+  ```
+
+  Backfill the rows for migrations already applied to each database before the
+  first run. Otherwise the check will report every old migration as drift.
+
+**7. "Could not read" or "Skipped" in the schema report**
+- `STAGING_DATABASE_URL` or `PRODUCTION_DATABASE_URL` is missing from the
+  `staging` environment, or `psql` failed. Open the job log: it shows the `psql`
+  exit codes. The GitHub runner must be able to reach both databases.
+
+**8. Production environment waits for approval on every PR to `main`**
+- The `env-parity-production` job uses the `production` environment. If that
+  environment has required reviewers, each run waits for approval, and the gate
+  cannot finish. Either remove required reviewers from that environment, or
+  accept that PRs to `main` need an approval. Do not remove the check.
+
+---
+
 ## Chaos Engineering Tests (Issue #297)
 
 Lumigift runs a weekly chaos engineering suite that verifies the app degrades
