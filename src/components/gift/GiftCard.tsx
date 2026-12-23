@@ -7,6 +7,7 @@ import { GiftStatusBadge } from "@/components/ui/GiftStatusBadge";
 import { formatNGN } from "@/lib/currency";
 import { formatUnlockDate } from "@/lib/dateFormat";
 import { giftThemeStyle } from "@/lib/giftThemes";
+import { getGiftTemplate } from "@/lib/giftTemplates";
 import { ClaimButton } from "./ClaimButton";
 import { ShareGift } from "./ShareGift";
 import { CancelGiftButton, RefundStatusNotice } from "./CancelGiftButton";
@@ -34,6 +35,7 @@ export function GiftCard({ gift, perspective, recipientStellarKey }: GiftCardPro
   const reactionCount = gift.reactionCount ?? (gift.reaction ? 1 : 0);
   const themeStyle = giftThemeStyle(gift.themeId);
   const name = perspective === "sender" ? `To: ${gift.recipientName}` : "A gift for you";
+  const occasionLabel = getGiftTemplate(gift.occasion)?.occasion;
 
   const amountLabel =
     isLocked && perspective === "recipient" ? "amount hidden" : formatNGN(gift.amountNgn);
@@ -67,6 +69,8 @@ export function GiftCard({ gift, perspective, recipientStellarKey }: GiftCardPro
         <span className={styles.name}>{name}</span>
         <GiftStatusBadge status={status} />
       </div>
+
+      {occasionLabel && <div className={styles.occasion}>{occasionLabel}</div>}
 
       <div className={styles.amount} aria-hidden="true">
         {isLocked && perspective === "recipient" ? (

@@ -191,6 +191,11 @@ export function GiftWizard() {
     if (tpl.suggestedMessage) {
       setValue("message", tpl.suggestedMessage);
     }
+    // Occasion sets the default card theme; the sender can still change it in ThemePicker.
+    setValue("occasion", tpl.id === BLANK_TEMPLATE.id ? undefined : tpl.id);
+    if (tpl.themeId) {
+      setValue("themeId", tpl.themeId);
+    }
     const next = STEP_RECIPIENT;
     persistDraft(next);
     setStep(next);
