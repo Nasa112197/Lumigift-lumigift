@@ -19,6 +19,7 @@ Thank you for your interest in contributing! Lumigift is an open-source project 
 - [Commit Convention](#commit-convention)
 - [Pull Request Process](#pull-request-process)
 - [Branch Protection Rules](#branch-protection-rules)
+- [Dependency Updates](#dependency-updates)
 - [Smart Contract Contributions](#smart-contract-contributions)
 - [Reporting Bugs](#reporting-bugs)
 
@@ -564,6 +565,23 @@ Both `main` and `develop` are protected branches. The rules below are enforced v
 - **1 approval on `main`** — production code gets a second pair of eyes before it ships.
 - **Force-push disabled** — prevents rewriting shared history and breaking other contributors' local branches.
 - **Deletion disabled on `main`** — the production branch cannot be accidentally removed.
+
+---
+
+## Dependency Updates
+
+Dependabot (`.github/dependabot.yml`) opens routine update PRs weekly for npm, Cargo (`contracts/`), GitHub Actions, and Terraform (`infra/terraform/`).
+
+| Update type | Behaviour |
+| ----------- | --------- |
+| Patch (`x.y.Z`) — npm or Cargo | PR opens and is auto-merged (squash) once the required CI checks pass (`.github/workflows/dependabot-auto-merge.yml`) |
+| Minor or major — any ecosystem | PR opens and waits for human review; never auto-merged |
+| Patch — GitHub Actions or Terraform | PR opens for human review; never auto-merged |
+| Security advisory (any semver level) | Dependabot security update PR opens immediately, outside the weekly schedule. It is reviewed by a human and is not auto-merged unless it is a patch update to npm or Cargo |
+
+Auto-merge depends on branch protection on `main`. The required checks (`lint-and-type-check`, `test`, `build`, `contract-test`, `contract-build`) must be configured there, or `gh pr merge --auto` will merge without waiting for CI. Maintainers should verify this setting after any change to branch protection.
+
+If a Dependabot PR is blocked, fix the failing check on the PR branch or close the PR and let the next scheduled run reopen it. Do not add `--no-verify` or skip CI to force a merge.
 
 ---
 
