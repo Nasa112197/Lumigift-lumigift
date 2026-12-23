@@ -296,6 +296,27 @@ export async function sendGiftFundedAlert(phone: string, amountUsdc: string): Pr
   });
 }
 
+export async function sendGiftClaimReminder(
+  phone: string,
+  giftId: string,
+  amountUsdc: string,
+  reminderNumber: 1 | 2
+): Promise<void> {
+  const claimLink = `${serverConfig.app.url}/gifts/${encodeURIComponent(giftId)}`;
+  const urgency =
+    reminderNumber === 1
+      ? "Your gift is still waiting for you."
+      : "This is your second reminder to claim your gift.";
+  await sendWithRetry({
+    to: phone,
+    from: serverConfig.termii.senderId,
+    sms: `Lumigift: ${urgency} Your ${amountUsdc} USDC gift is ready to claim: ${claimLink}`,
+    type: "plain",
+    channel: "generic",
+    api_key: serverConfig.termii.apiKey,
+  });
+}
+
 /**
  * Sent when a user requests account deletion (Issue #516). Gives them a
  * reactivation link to cancel the scheduled deletion within the 30-day
