@@ -815,3 +815,68 @@ export function isGiftUnlocked(
   const nowMs = typeof now === "number" ? now : now.getTime();
   return nowMs >= unlockMs;
 }
+
+// ─── Explore page ─────────────────────────────────────────────────────────────
+
+export interface PublicGiftPage {
+  gifts: PublicGiftCard[];
+  nextCursor: string | null;
+  total: number;
+}
+
+/**
+ * A sanitised gift card safe for the public explore page.
+ * Amount and recipient identity fields are intentionally omitted.
+ */
+export interface PublicGiftCard {
+  id: string;
+  occasion: string;
+  /** Truncated to 120 characters. */
+  message: string;
+  unlockAt: Date;
+  createdAt: Date;
+}
+
+/**
+ * Returns a paginated list of public gift cards for the explore page.
+ * No PII is included — amount, phone, email, and real name are stripped.
+ *
+ * @param cursor - ID of the last seen gift for cursor-based pagination.
+ * @param limit  - Page size (max 50).
+ */
+export async function getPublicGifts(cursor?: string | null, limit = 20): Promise<PublicGiftPage> {
+  const pageSize = Math.min(limit, 50);
+
+  // Filter: only public, funded/locked/unlocked gifts are featured
+  const publicStatuses: GiftStatus[] = ["funded", "locked", "unlocked", "claimed"];
+  let all = [...gifts.values()]
+    .filter((g) => g.isPublic && publicStatuses.includes(g.status))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  const startIndex = cursor ? all.findIndex((g) => g.id === cursor) + 1 : 0;
+  const slice = all.slice(startIndex, startIndex + pageSize);
+
+  return {
+    gifts: slice.map((g) => ({
+      id: g.id,
+      occasion: g.message ? "Custom" : "Gift",
+      // Truncate message to 120 chars; never expose full text
+      message: g.message ? g.message.slice(0, 120) : "",
+      unlockAt: g.unlockAt,
+      createdAt: g.createdAt,
+    })),
+    nextCursor: slice.length === pageSize ? slice[slice.length - 1].id : null,
+    total: all.length,
+  };
+}
+
+/**
+ * Removes a gift from the public explore page (admin moderation, issue #702).
+ * Sets isPublic to false without affecting gift status.
+ */
+export async function removeGiftFromExplore(giftId: string): Promise<boolean> {
+  const gift = gifts.get(giftId);
+  if (!gift) return false;
+  gifts.set(giftId, { ...gift, isPublic: false, updatedAt: new Date() });
+  return true;
+}
