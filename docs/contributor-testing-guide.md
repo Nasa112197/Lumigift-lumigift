@@ -253,6 +253,43 @@ npm run license:check
 The license check blocks `GPL`, `AGPL`, and `LGPL` licenses from production
 dependencies. See `package.json` `license:check` script for the full deny list.
 
+### 10. Contract Tests (Pact)
+
+Consumer contracts live in `src/__tests__/pact/consumer/` and write pact files
+to `pacts/` (`pacts/webhooks/` for payment webhooks). Webhook contracts cover:
+
+| Consumer                 | Provider | Events                                                      |
+| ------------------------ | -------- | ----------------------------------------------------------- |
+| `LumigiftWebhookHandler` | Paystack | `charge.success`, `refund.processed`                        |
+| `LumigiftWebhookHandler` | Stripe   | `payment_intent.succeeded`, `payment_intent.payment_failed` |
+
+Verify consumer contracts (fails if a handler change breaks a recorded event shape):
+
+```bash
+npm run pact:verify
+```
+
+Publish pacts to the Pact Broker / PactFlow (CI does this on pushes to `main`
+when the secrets are set; locally, set the variables first):
+
+```bash
+PACT_BROKER_BASE_URL=https://your-broker.example.com \
+PACT_BROKER_TOKEN=xxxx \
+GITHUB_SHA=$(git rev-parse HEAD) \
+npm run pact:publish
+```
+
+`PACT_BROKER_TOKEN` must be a CI secret. Never commit it.
+
+**Limitations:**
+
+- Paystack and Stripe do not run Pact verification against our pacts. These
+  contracts catch regressions in our own handlers, not schema changes made by
+  the provider. Guard provider drift by keeping the Stripe `apiVersion` pinned
+  in the webhook route and by updating the fixtures from the provider docs.
+- The provider verifier (`src/__tests__/pact/provider/`) skips `pacts/webhooks/`
+  because those contracts belong to Paystack and Stripe, not `LumigiftAPI`.
+
 ---
 
 ## CI Job Map
@@ -271,6 +308,7 @@ dependencies. See `package.json` `license:check` script for the full deny list.
 | `contract-fuzz`       | `cargo test fuzz_`                                                        | push / PR       |
 | `contract-build`      | `npm run contract:build`                                                  | push / PR       |
 | `contract-budget`     | `cargo bench --bench escrow_bench`                                        | push / PR       |
+| `pact`                | `npm run pact:verify`                                                     | push / PR       |
 | `mutation-testing`    | `npm run mutation`                                                        | weekly schedule |
 
 ---
