@@ -533,6 +533,32 @@ fetches a fresh rate from the Stellar Horizon order book and repopulates the cac
 These variables enforce AML (anti-money laundering) and regulatory limits on gift amounts.  
 All values are in Nigerian Naira (NGN) with no decimal component.
 
+### `MAX_GIFT_AMOUNT_USDC`
+
+| | |
+|---|---|
+| **Required** | No (default: `10000`) |
+| **Scope** | Server only |
+| **Format** | Positive number (USDC) |
+| **Example** | `10000` |
+
+AML regulatory cap on the USDC amount of a single gift, enforced at the API layer on `POST /api/v1/gifts`.  
+Requests whose `amount` exceeds this limit are rejected with `422 Unprocessable Entity` and a clear regulatory message.  
+Configurable per environment without a code change; the smart contract enforces the same cap on-chain.
+
+### `MAX_GIFT_AMOUNT_NGN`
+
+| | |
+|---|---|
+| **Required** | No (default: `5000000`) |
+| **Scope** | Server only |
+| **Format** | Positive integer (NGN) |
+| **Example** | `5000000` |
+
+AML regulatory cap on the NGN amount of a single gift, enforced at the API layer on `POST /api/v1/gifts`.  
+Requests whose `amount` exceeds this limit are rejected with `422 Unprocessable Entity` and a clear regulatory message.  
+Configurable per environment without a code change; the smart contract enforces the same cap on-chain.
+
 ### `GIFT_MIN_AMOUNT_NGN`
 
 | | |
@@ -887,6 +913,8 @@ NEXTAUTH_SECRET="$NEXTAUTH_SECRET" npm run secrets:validate
 | `METRICS_TOKEN` | No | Server | — |
 | `REDIS_URL` | ✅ | Server | — |
 | `EXCHANGE_RATE_CACHE_TTL` | No | Server | `60` |
+| `MAX_GIFT_AMOUNT_USDC` | No | Server | `10000` |
+| `MAX_GIFT_AMOUNT_NGN` | No | Server | `5000000` |
 | `GIFT_MIN_AMOUNT_NGN` | No | Server | `500` |
 | `GIFT_MAX_AMOUNT_NGN` | No | Server | `500000` |
 | `GIFT_DAILY_LIMIT_NGN` | No | Server | `1000000` |
