@@ -16,6 +16,8 @@ export interface GiftEmailData {
   amountNgn?: number;
   unlockAt?: Date;
   message?: string;
+  /** JWT claim token — when present the email includes a deep-link CTA (issue #701). */
+  claimToken?: string;
 }
 
 function baseTemplate(title: string, body: string): string {
@@ -50,6 +52,11 @@ function baseTemplate(title: string, body: string): string {
 }
 
 export async function sendGiftReceivedEmail(to: string, data: GiftEmailData): Promise<void> {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://lumigift.com";
+  const claimUrl = data.claimToken
+    ? `${appUrl}/claim?token=${encodeURIComponent(data.claimToken)}`
+    : null;
+
   const body = `
     <p>Hi ${data.recipientName},</p>
     <p>You've received a time-locked gift${data.senderName ? ` from <strong>${data.senderName}</strong>` : ""}! 🎉</p>
@@ -58,6 +65,12 @@ export async function sendGiftReceivedEmail(to: string, data: GiftEmailData): Pr
       <p class="value">${data.unlockAt ? data.unlockAt.toLocaleDateString("en-NG", { dateStyle: "long" }) : "a surprise date"}</p>
     </div>
     <p>The gift amount and any personal message will be revealed when it unlocks. Stay tuned!</p>
+    ${
+      claimUrl
+        ? `<p style="text-align:center;margin-top:24px"><a class="btn" href="${claimUrl}">View Your Gift</a></p>
+           <p style="font-size:12px;color:#9898b0;text-align:center;margin-top:8px">Or copy this link: ${claimUrl}</p>`
+        : ""
+    }
   `;
   await getResend().emails.send({
     from: FROM,
