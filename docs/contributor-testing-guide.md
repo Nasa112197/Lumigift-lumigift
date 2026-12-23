@@ -155,9 +155,18 @@ To update baseline snapshots after intentional UI changes:
 npm run test:visual:update
 ```
 
-Baseline snapshots live in `e2e/visual/__snapshots__/`. Snapshot diffs are
-uploaded as CI artifacts on failure (retained 7 days). The `__snapshots__/`
-directories are gitignored — only committed baselines are tracked.
+Baseline snapshots live in `e2e/visual/__snapshots__/` and **must be committed**.
+The tolerance is 0.1% of pixels (`maxDiffPixelRatio: 0.001` in
+`playwright.visual.config.ts`); do not override it per assertion.
+
+Generate baselines on Linux (CI or the official Playwright Docker image), not on
+macOS. Font and anti-aliasing rendering differs by OS, so baselines generated
+locally will fail in CI.
+
+On a PR that fails the `visual-snapshots` job, the bot comment lists the failing
+snapshots and links the `visual-snapshot-diff` artifact (before/after/diff PNGs,
+retained 7 days). Failed-run `*-actual.png` / `*-diff.png` files are gitignored;
+only baselines are tracked.
 
 ### 5. Soroban Contract Tests (Rust / cargo)
 
