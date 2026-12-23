@@ -36,6 +36,9 @@ export default defineConfig({
   // Exclude visual regression tests — those run under playwright.visual.config.ts
   testIgnore: ["**/visual/**"],
   timeout: 60_000,
+  // Live Stellar testnet tests (tagged @testnet) are excluded from the default
+  // run and only execute when E2E_TESTNET=1 (see .github/workflows/e2e-testnet-nightly.yml).
+  grepInvert: process.env.E2E_TESTNET ? undefined : /@testnet/,
   retries: process.env.CI ? 2 : 0,
   // Limit parallel workers on CI to avoid flakiness from resource contention
   workers: process.env.CI ? 2 : undefined,
