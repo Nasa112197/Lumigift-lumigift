@@ -850,6 +850,10 @@ Signing secret used to verify outbound business-account webhook deliveries. Neve
 
 `npm run secrets:validate` runs `scripts/validate-production-secrets.ts`. It is intended to be run in CI and immediately before a production deploy to catch missing, placeholder, or wrong-environment secrets.
 
+### Where values come from
+
+The validator does **not** read secret values from `.env` files or the process environment. Each validated variable is read from AWS Secrets Manager at `${SECRETS_MANAGER_PREFIX}/<VARIABLE_NAME>` (default prefix `lumigift/prod`, e.g. `lumigift/prod/STELLAR_SERVER_SECRET_KEY`). Every 🔒 variable in this document must be stored at that path in production and staging. `STELLAR_NETWORK` is read from the environment because it selects which rules apply, not because it is a secret.
+
 ### What it checks
 
 - **Presence** — every variable marked required in `src/server/config/env.ts` must be set (non-empty).
@@ -868,12 +872,14 @@ Signing secret used to verify outbound business-account webhook deliveries. Neve
 ### Usage
 
 ```bash
-# Validate the current environment (reads .env.local / process env)
+# Validate production secrets (reads lumigift/prod/* from AWS Secrets Manager)
 npm run secrets:validate
 
-# In CI, provide secrets via environment variables, not a committed file
-NEXTAUTH_SECRET="$NEXTAUTH_SECRET" npm run secrets:validate
+# Validate another environment's vault path
+SECRETS_MANAGER_PREFIX=lumigift/staging npm run secrets:validate
 ```
+
+Requires AWS credentials with `secretsmanager:GetSecretValue` on the prefix. In CI, these come from a short-lived OIDC role assumed by the job, never from static access keys.
 
 > The script never prints secret values — only variable names and the reason for failure.
 
