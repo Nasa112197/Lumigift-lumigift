@@ -27,7 +27,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return NextResponse.json<ApiResponse<never>>(
-      { success: false, error: "Unauthorized" },
+      { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
       { status: 401 }
     );
   }

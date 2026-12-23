@@ -12,18 +12,28 @@
 
 // ─── Public error code registry ───────────────────────────────────────────────
 
+/**
+ * Stable public error code catalogue (Issue #719).
+ *
+ * Versioning contract:
+ *   - Adding new codes is non-breaking — clients should handle unknown codes gracefully.
+ *   - Removing or renaming existing codes requires a major API version bump.
+ *
+ * Every code here maps to a human-readable message in API responses.
+ * Never remove or rename a code without bumping the major version in openapi.yaml.
+ */
 export const ERROR_CODES = {
-  // Auth
+  // ── Auth ──────────────────────────────────────────────────────────────────
   UNAUTHORIZED: "UNAUTHORIZED",
   FORBIDDEN: "FORBIDDEN",
   SESSION_EXPIRED: "SESSION_EXPIRED",
 
-  // Input
+  // ── Input ─────────────────────────────────────────────────────────────────
   VALIDATION_ERROR: "VALIDATION_ERROR",
   INVALID_PAYLOAD: "INVALID_PAYLOAD",
   NOT_FOUND: "NOT_FOUND",
 
-  // Gift domain
+  // ── Gift domain ───────────────────────────────────────────────────────────
   GIFT_NOT_FOUND: "GIFT_NOT_FOUND",
   GIFT_ALREADY_CLAIMED: "GIFT_ALREADY_CLAIMED",
   GIFT_NOT_UNLOCKED: "GIFT_NOT_UNLOCKED",
@@ -31,7 +41,7 @@ export const ERROR_CODES = {
   GIFT_DAILY_LIMIT: "GIFT_DAILY_LIMIT",
   GIFT_NOT_CANCELLABLE: "GIFT_NOT_CANCELLABLE",
 
-  // Payment domain
+  // ── Payment domain ────────────────────────────────────────────────────────
   PAYMENT_FAILED: "PAYMENT_FAILED",
   PAYMENT_INVALID_SIGNATURE: "PAYMENT_INVALID_SIGNATURE",
   REFUND_FAILED: "REFUND_FAILED",
@@ -72,11 +82,12 @@ export class AppError extends Error {
   }
 
   /** Serialise to a safe public response body — no internal details. */
-  toResponse() {
+  toResponse(requestId?: string) {
     return {
       success: false as const,
       error: this.message,
       code: this.code,
+      ...(requestId ? { requestId } : {}),
     };
   }
 }

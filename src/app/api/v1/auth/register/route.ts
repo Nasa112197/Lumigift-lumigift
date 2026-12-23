@@ -54,14 +54,18 @@ export const POST = withErrorHandler(
       const invitation = await validateInvitationToken(invitationToken);
       if (!invitation) {
         return NextResponse.json<ApiResponse<never>>(
-          { success: false, error: "Invalid or expired invitation" },
+          { success: false, error: "Invalid or expired invitation", code: "INVALID_INVITATION" },
           { status: 400 }
         );
       }
 
       if (invitation.recipientPhone !== phone) {
         return NextResponse.json<ApiResponse<never>>(
-          { success: false, error: "Phone number does not match invitation" },
+          {
+            success: false,
+            error: "Phone number does not match invitation",
+            code: "INVITATION_PHONE_MISMATCH",
+          },
           { status: 400 }
         );
       }
@@ -82,7 +86,7 @@ export const POST = withErrorHandler(
       }
       console.error("[register] Error creating user:", error);
       return NextResponse.json<ApiResponse<never>>(
-        { success: false, error: "Failed to create user account" },
+        { success: false, error: "Failed to create user account", code: "INTERNAL_ERROR" },
         { status: 500 }
       );
     }

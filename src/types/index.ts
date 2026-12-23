@@ -149,7 +149,10 @@ export interface ApiSuccess<T> {
 export interface ApiError {
   success: false;
   error: string;
+  /** Stable machine-readable error code — see ERROR_CODES in src/server/errors.ts. */
   code?: string;
+  /** Echoes the x-correlation-id header so clients can reference a specific request. */
+  requestId?: string;
 }
 
 export type ApiResponse<T> = ApiSuccess<T> | ApiError;
