@@ -181,7 +181,7 @@ to both pools. In production it is provisioned by Terraform
 (`aws_db_instance.postgres_replica`) and stored in Secrets Manager. See
 [the read replica runbook](runbooks/read-replica.md) for lag alerting and failover.
 
-### `DB_POOL_MIN`
+### `DATABASE_POOL_MIN`
 
 | | |
 |---|---|
@@ -190,9 +190,9 @@ to both pools. In production it is provisioned by Terraform
 | **Format** | Positive integer |
 | **Example** | `2` |
 
-Minimum number of idle connections maintained in the connection pool.
+Minimum number of idle connections maintained in the connection pool. Read at startup by `src/lib/db.ts`.
 
-### `DB_POOL_MAX`
+### `DATABASE_POOL_MAX`
 
 | | |
 |---|---|
@@ -201,7 +201,10 @@ Minimum number of idle connections maintained in the connection pool.
 | **Format** | Positive integer |
 | **Example** | `10` |
 
-Maximum number of concurrent connections in the pool. Keep below the database plan's connection limit.
+Maximum number of concurrent connections in the pool. Read at startup by `src/lib/db.ts` and passed to the `pg` `Pool` constructor. Keep below the database plan's connection limit.
+
+> **Pool monitoring:** `pool.totalCount`, `pool.idleCount` and `pool.waitingCount` are exported as Prometheus gauges from `src/lib/metrics.ts` (scraped via `GET /api/metrics`). An alert fires when `waitingCount > 5` for more than 30 seconds — see `infra/monitoring/` for the alert rule.
+=======
 
 ### `DB_IDLE_TIMEOUT_MS`
 
@@ -889,8 +892,8 @@ NEXTAUTH_SECRET="$NEXTAUTH_SECRET" npm run secrets:validate
 | `CSRF_SECRET` | ✅ | Server | — |
 | `DATABASE_URL` | ✅ | Server | — |
 | `READ_REPLICA_DATABASE_URL` | No | Server | `DATABASE_URL` |
-| `DB_POOL_MIN` | No | Server | `2` |
-| `DB_POOL_MAX` | No | Server | `10` |
+| `DATABASE_POOL_MIN` | No | Server | `2` |
+| `DATABASE_POOL_MAX` | No | Server | `10` |
 | `DB_IDLE_TIMEOUT_MS` | No | Server | `10000` |
 | `DB_CONNECTION_TIMEOUT_MS` | No | Server | `5000` |
 | `STELLAR_NETWORK` | No | Server | `testnet` |
